@@ -15,7 +15,7 @@ format:
     html-math-method: mathml
 ---
 
-**How to use this notebook.** Run the cells from top to bottom with **Shift + Enter**. The plots are interactive: hover, zoom, drag.
+**How to use this notebook.** Run the cells from top to bottom with **Shift + Enter**. Every line of code is here; nothing is hidden. The plots are interactive: hover, zoom, drag.
 
 ::: {.callout-note icon=false}
 ## Skills you'll practise
@@ -30,11 +30,12 @@ format:
 ```{python}
 #| label: setup
 import numpy as np
+import pandas as pd
+import plotly.express as px
 import statsmodels.formula.api as smf
-from it590 import l01                  # plot helpers for this lecture (it590/l01.py)
-from it590.data import bikeshare       # loads and tidies the data (it590/data.py)
+from statsmodels.iolib.summary2 import summary_col
 
-day = bikeshare()
+px.defaults.template = "plotly_white+presentation"   # clean, large plots
 ```
 
 # Part 0 · Welcome
@@ -65,7 +66,9 @@ Data science jobs are full of questions that sound simple and are easy to get wr
 [Rusty? Refresher R1, *Linear algebra for data*, sections 1–3.]{.source}
 
 ```{python}
-#| label: peek
+#| label: load
+url = "https://raw.githubusercontent.com/vedpiyush93-stack/IT590-course/main/data/bikeshare_day.csv"
+day = pd.read_csv(url)
 day.head()
 ```
 
@@ -77,12 +80,13 @@ day.head()
 
 ```{python}
 #| label: plot-rentals
-l01.fig_rentals(day)
+px.scatter(day, x="date", y="rentals", color="temp_c",
+           color_continuous_scale=["royalblue", "darkgrey", "crimson"])
 ```
 
-731 days of rentals, with the temperature, weather and season of each day.
+731 days: busy summers, quiet winters, and a busier 2012.
 
-[Data: @uci_bikesharing, described in @fanaee2013. Licence CC BY 4.0.]{.source}
+[Data: @uci_bikesharing, described in @fanaee2013. Licence CC BY 4.0. The course copy is in natural units (°C, %); see `data/README.md`.]{.source}
 
 ## Two colleagues, two questions
 
@@ -112,12 +116,26 @@ Before you fit anything, write down which job you are doing.
 
 ::: {.callout-warning icon=false}
 ## Your turn · 2 minutes
-Drag the slider. The line pivots around the average day, and the orange gaps are the residuals. Which slope makes the **RSS**, the sum of squared gaps, smallest?
+Drag the slider under the plot. Each slope gives a different guess, a line through the average day. Which slope fits best? Then run the next cell: the **RSS** (sum of squared gaps) for every slope.
 :::
 
 ```{python}
+#| label: guess
+def guess(b):   # a line through the average day, with slope b
+    return day.rentals.mean() + b * (day.temp_c - day.temp_c.mean())
+```
+
+```{python}
 #| label: slider
-l01.slope_slider(day)
+tries = pd.concat([day.assign(slope=b, guess=guess(b)) for b in range(0, 321, 20)])
+px.scatter(tries, x="temp_c", y=["rentals", "guess"], animation_frame="slope",
+           labels={"value": "rentals", "variable": ""})
+```
+
+```{python}
+#| label: rss
+rss = pd.Series({b: ((day.rentals - guess(b)) ** 2).sum() for b in range(0, 321, 20)})
+px.line(x=rss.index, y=rss, markers=True, labels={"x": "slope", "y": "RSS"})
 ```
 
 ## The maths: the normal equations
@@ -134,24 +152,12 @@ The solution is unique when no column of $\mathbf{X}$ is a combination of the ot
 
 [@esl2009, eqs. (3.1)–(3.6), pp. 44–45. Step by step: Appendix A1–A3.]{.source}
 
-## Picture it
-
-```{python}
-#| label: plot-projection
-l01.fig_projection()
-```
-
-- $\mathbf{X}^\top\mathbf{e} = \mathbf{0}$: the residual is **perpendicular to every column** of $\mathbf{X}$.
-- So residuals average zero and are uncorrelated with each predictor **by construction**; checking that proves nothing.
-
-[@esl2009, eq. (3.7) and Fig. 3.2, p. 46.]{.source}
-
 ## Check it in code
 
 ```{python}
 #| label: normal-equations
-X = np.column_stack([np.ones(len(day)), day["temp_c"]])  # 1s, then temperature
-np.linalg.solve(X.T @ X, X.T @ day["rentals"])             # solve X'X b = X'y
+X = np.column_stack([np.ones(len(day)), day.temp_c])   # a column of 1s, then temperature
+np.linalg.solve(X.T @ X, X.T @ day.rentals)              # solve X'X b = X'y
 ```
 
 ```{python}
@@ -161,6 +167,18 @@ m1.params
 ```
 
 Same numbers. Did the slider find the same slope?
+
+## Why it works: the residual is perpendicular
+
+```{python}
+#| label: orthogonal
+X.T @ m1.resid   # one number per column of X: both are 0, up to rounding
+```
+
+- $\mathbf{X}^\top\mathbf{e} = \mathbf{0}$ is the normal equations read another way: the residual is **perpendicular to every column** of $\mathbf{X}$.
+- So residuals average zero and are uncorrelated with each predictor **by construction**; checking that proves nothing.
+
+[@esl2009, eq. (3.7) and Fig. 3.2 (the picture), p. 46.]{.source}
 
 ::: {.callout-tip icon=false}
 ## In practice
@@ -216,14 +234,15 @@ Report a slope with its units, its interval and the comparison it makes.
 
 ```{python}
 #| label: fit-m2-m3
+controls = "is_2012 + season + weather + workingday + humidity + wind"
 m2 = smf.ols("rentals ~ temp_c + is_2012", data=day).fit()
-m3 = smf.ols("rentals ~ temp_c + is_2012 + season + weather"
-             " + workingday + humidity + wind", data=day).fit()
+m3 = smf.ols("rentals ~ temp_c + " + controls, data=day).fit()
 ```
 
 ```{python}
-#| label: plot-slopes
-l01.fig_slopes([m1, m2, m3])
+#| label: table-slopes
+summary_col([m1, m2, m3], model_names=["m1", "m2", "m3"], regressor_order=["temp_c"],
+            drop_omitted=True)   # one row per coefficient, std errors in brackets
 ```
 
 ```{python}
@@ -245,12 +264,12 @@ Rentals grew by `{python} f"{gap:,.0f}"` a day from 2011 to 2012, and warm days 
 
 ::: {.callout-warning icon=false}
 ## Your turn · 2 minutes
-Run the cell. In one sentence a manager would understand, what does this number say?
+Run the cell and find `is_2012`. In one sentence a manager would understand, what does that number say?
 :::
 
 ```{python}
 #| label: your-turn-2012
-m3.params["is_2012"]
+m3.params.round()
 ```
 
 ::: {.callout-tip collapse="true"}
@@ -271,7 +290,7 @@ Whenever you quote a coefficient, say what was held fixed.
 
 ```{python}
 #| label: plot-feels
-l01.fig_feels(day)
+px.scatter(day, x="temp_c", y="feels_c")
 ```
 
 ::: {.callout-warning icon=false}
@@ -283,40 +302,36 @@ We add `feels_c` to `m3`. What happens to the predictions? To the `temp_c` slope
 
 ```{python}
 #| label: fit-m4
-m4 = smf.ols(m3.model.formula + " + feels_c", data=day).fit()
-l01.compare_models(m3, m4)
+m4 = smf.ols("rentals ~ temp_c + feels_c + " + controls, data=day).fit()
+summary_col([m3, m4], model_names=["m3", "m4"], regressor_order=["temp_c", "feels_c"],
+            drop_omitted=True)
 ```
 
 ```{python}
 #| label: m4-numbers
 #| include: false
+r2_3, r2_4 = m3.rsquared, m4.rsquared
 se_ratio = m4.bse["temp_c"] / m3.bse["temp_c"]
-vif4 = l01.vif(m4, "temp_c")
-r2_j = 1 - 1 / vif4
+lo3, hi3 = m3.conf_int().loc["temp_c"]
+lo4, hi4 = m4.conf_int().loc["temp_c"]
 ```
 
-- **Predict:** the test error (on 25% of days held out) barely moves.
-- **Explain:** the slope's std err is `{python} f"{se_ratio:.1f}"`× larger, because
+- **Predict:** R² stays at `{python} f"{r2_4:.2f}"`, so the predictions barely move.
+- **Explain:** the `temp_c` std err is `{python} f"{se_ratio:.1f}"`× larger. Its 95% interval grows from `{python} f"{lo3:.0f}"`–`{python} f"{hi3:.0f}"` to **`{python} f"{lo4:.0f}"`–`{python} f"{hi4:.0f}"`**.
+
+## Why: the variance inflation factor (VIF)
+
 $$\operatorname{Var}(\hat\beta_j) \propto \text{VIF}_j = \frac{1}{1 - R_j^2},$$
-where $R_j^2$ is how well the other predictors predict $x_j$. Here it is `{python} f"{r2_j:.3f}"`.
+
+where $R_j^2$ is how well the other predictors predict $x_j$.
+
+```{python}
+#| label: vif
+r2_j = smf.ols("temp_c ~ feels_c + " + controls, data=day).fit().rsquared
+print(f"R²_j = {r2_j:.3f}, so VIF = {1 / (1 - r2_j):.0f}")
+```
 
 [@islp2023, sec. 3.3.3, pp. 106–108. Derivation: Appendix A5.]{.source}
-
-## Refit on 200 random halves of the data
-
-```{python}
-#| label: plot-halves
-l01.fig_halves(m3, m4)
-```
-
-```{python}
-#| label: halves-numbers
-#| include: false
-lo3, hi3 = min(l01.HALVES["without feels_c"]), max(l01.HALVES["without feels_c"])
-lo4, hi4 = min(l01.HALVES["with feels_c"]), max(l01.HALVES["with feels_c"])
-```
-
-Without `feels_c` the slope stays between `{python} f"{lo3:.0f}"` and `{python} f"{hi3:.0f}"`. With it: **`{python} f"{lo4:.0f}"` to `{python} f"{hi4:.0f}"`**, so even the sign is unreliable.
 
 ::: {.callout-important icon=false}
 ## A model can predict well and still have coefficients that mean nothing.
@@ -400,7 +415,7 @@ $$\operatorname{Var}(\hat\beta_j) = \frac{\sigma^2}{\sum_i (x_{ij} - \bar x_j)^2
 2. Show from $\mathbf{X}^\top\mathbf{e} = \mathbf{0}$ that the residuals of a model with an intercept sum to zero.
 3. Print `m3.params`. Why is the summer coefficient *below* spring? (Hint: what does "same temperature" mean in summer?)
 4. Add temperature in °F to `m1` as a second column. What does statsmodels say, and why?
-5. Fit `m3` on 2011 and on 2012 separately. Is the temperature slope the same? What does that suggest for Lecture 2?
+5. Fit `rentals ~ temp_c` on 2011 only (`day[day.is_2012 == 0]`) and on 2012 only. Is the slope the same? What does that suggest for Lecture 2?
 
 ## References
 

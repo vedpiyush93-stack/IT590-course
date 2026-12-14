@@ -10,8 +10,7 @@ Classroom**; this repository is where the material is built and versioned.
 
 | Folder | Contents |
 |---|---|
-| `notebooks/` | Lecture notebooks, taught live. Open them in VS Code or Jupyter. |
-| `it590/` | Small helper package the notebooks import: course plot style, data loaders, one module of plots per lecture. |
+| `notebooks/` | Lecture notebooks, taught live. Each one is self-contained: all its code is in the notebook. |
 | `lectures/` | One folder per lecture. Each `.qmd` file is the source of the notebook and of a readable HTML/PDF copy. |
 | `tutorials/` | Tutorial sheets and starter notebooks. |
 | `data/` | Datasets used in class, with provenance and licences in [`data/README.md`](data/README.md). |
@@ -24,10 +23,11 @@ Python 3.11 or newer. From this folder:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -e . jupyter          # the it590 helpers plus numpy, pandas, plotly, statsmodels
+pip install -r requirements.txt    # numpy, pandas, plotly, statsmodels, jupyter
 ```
 
 Then open a notebook in `notebooks/` in VS Code (or `jupyter lab`) and pick that environment.
+The notebooks read their data from this repository on GitHub, so they need internet access.
 
 ## Building the material (instructor)
 
