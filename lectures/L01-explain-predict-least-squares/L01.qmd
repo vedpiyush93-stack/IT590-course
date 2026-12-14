@@ -22,7 +22,17 @@ format:
 
 ## Setup: run this first
 
-It loads the packages, the plot style and the data. On Colab the data download from the UCI repository.
+**On Colab** everything is already installed: skip the next cell. **On your own laptop**, or if you see `ModuleNotFoundError`, remove the `#` in front of `%pip` and run the cell once.
+
+```{python}
+#| label: install
+# Install the packages this notebook uses (only needed outside Colab).
+# If Colab asks you to restart the session afterwards, click Restart and run from the top.
+
+# %pip install --quiet numpy pandas matplotlib statsmodels
+```
+
+The next two cells load the packages, the plot style and the data. On Colab the data download from the UCI repository.
 
 ```{python}
 #| label: setup
