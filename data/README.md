@@ -20,7 +20,7 @@ these copies straight from this repository on GitHub.
   |---|---|
   | `date` | `dteday` |
   | `is_2012` | `yr` (0 = 2011, 1 = 2012) |
-  | `season` | `season`: 1 winter, 2 spring, 3 summer, 4 fall (see the note below) |
+  | `season` | `season`: 1 winter, 2 spring, 3 summer, 4 autumn (see the note below) |
   | `weather` | `weathersit`: 1 clear, 2 mist, 3 rain_snow |
   | `workingday` | `workingday` |
   | `temp_c` | `temp` × 41, °C, 1 decimal |
@@ -29,12 +29,12 @@ these copies straight from this repository on GitHub.
   | `wind` | `windspeed` × 67, 1 decimal (the Readme gives no unit) |
   | `rentals` | `cnt` |
 
-- **SHA-256 of this copy:** `db5bb04080effccd580fff5e9210c0f687e661e94642fe9718e738ea77af65c4`
+- **SHA-256 of this copy:** `0195c44777ef447b8d2e612a628efe62398665fadb5a0f35e42420013a5ec780`
 - **Data notes:**
   - The scale factors come from the dataset's Readme.
   - **Season codes:** the Readme labels them 1 = spring, 2 = summer, 3 = fall, 4 = winter, but the
     dates in the file show code 1 = 21 Dec to 20 Mar, 2 = 21 Mar to 20 Jun, 3 = 21 Jun to 22 Sep and
-    4 = 23 Sep to 20 Dec. This copy therefore uses 1 = winter, 2 = spring, 3 = summer, 4 = fall.
+    4 = 23 Sep to 20 Dec. This copy therefore uses 1 = winter, 2 = spring, 3 = summer, 4 = autumn (the Readme's "fall").
   - `weathersit` = 4 (heavy rain/snow) never occurs in the daily file.
 
 ## `real_estate_valuation.csv`
