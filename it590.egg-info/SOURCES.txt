@@ -1,0 +1,11 @@
+README.md
+pyproject.toml
+it590/__init__.py
+it590/data.py
+it590/l01.py
+it590/style.py
+it590.egg-info/PKG-INFO
+it590.egg-info/SOURCES.txt
+it590.egg-info/dependency_links.txt
+it590.egg-info/requires.txt
+it590.egg-info/top_level.txt

@@ -10,7 +10,8 @@ Classroom**; this repository is where the material is built and versioned.
 
 | Folder | Contents |
 |---|---|
-| `notebooks/` | Student notebooks, ready to open in Colab. Lectures are taught live from these. |
+| `notebooks/` | Lecture notebooks, taught live. Open them in VS Code or Jupyter. |
+| `it590/` | Small helper package the notebooks import: course plot style, data loaders, one module of plots per lecture. |
 | `lectures/` | One folder per lecture. Each `.qmd` file is the source of the notebook and of a readable HTML/PDF copy. |
 | `tutorials/` | Tutorial sheets and starter notebooks. |
 | `data/` | Datasets used in class, with provenance and licences in [`data/README.md`](data/README.md). |
@@ -19,15 +20,14 @@ Classroom**; this repository is where the material is built and versioned.
 
 ## Running a notebook
 
-- **Colab:** open the notebook from Google Classroom and choose *Open with → Google Colaboratory*.
-  The data download automatically.
-- **Your own laptop:** Python 3.11 or newer, then
+Python 3.11 or newer. From this folder:
 
-  ```bash
-  python -m venv .venv && source .venv/bin/activate
-  pip install -r requirements.txt
-  jupyter lab
-  ```
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e . jupyter          # the it590 helpers plus numpy, pandas, plotly, statsmodels
+```
+
+Then open a notebook in `notebooks/` in VS Code (or `jupyter lab`) and pick that environment.
 
 ## Building the material (instructor)
 
