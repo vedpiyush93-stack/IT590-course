@@ -16,3 +16,7 @@ _freeze/
 
 /.quarto/
 **/*.quarto_ipynb
+
+# Python packaging artefacts
+*.egg-info/
+build/

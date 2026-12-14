@@ -1,9 +1,0 @@
-Metadata-Version: 2.4
-Name: it590
-Version: 0.1.0
-Summary: Helpers for the IT590 notebooks: course look, data loaders and per-lecture plots
-Requires-Python: >=3.10
-Requires-Dist: numpy
-Requires-Dist: pandas
-Requires-Dist: plotly
-Requires-Dist: statsmodels
