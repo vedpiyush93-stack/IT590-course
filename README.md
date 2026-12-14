@@ -2,19 +2,20 @@
 
 Dhirubhai Ambani University (DAU), Winter 2026-27. Instructor: Ved Piyush.
 
-This repository holds the code and sources for the course: lecture slides, handouts, notebooks,
-tutorial sheets and datasets. Announcements, releases and tutorial work happen on **Google
+This repository holds the code and sources for the course: lecture notebooks, tutorial sheets and
+datasets. Announcements, releases and tutorial work happen on **Google
 Classroom**; this repository is where the material is built and versioned.
 
 ## What's here
 
 | Folder | Contents |
 |---|---|
-| `lectures/` | One folder per lecture. Each `.qmd` file renders to slides, an HTML/PDF handout and a notebook. |
+| `notebooks/` | Student notebooks, ready to open in Colab. Lectures are taught live from these. |
+| `lectures/` | One folder per lecture. Each `.qmd` file is the source of the notebook and of a readable HTML/PDF copy. |
 | `tutorials/` | Tutorial sheets and starter notebooks. |
 | `data/` | Datasets used in class, with provenance and licences in [`data/README.md`](data/README.md). |
 | `references.bib` | Every source cited in the material. All of them are free to read. |
-| `scripts/` | Build helpers: notebook clean-up and slide printing. |
+| `scripts/` | Build helpers: notebook clean-up and printing pages to PDF. |
 
 ## Running a notebook
 
@@ -36,9 +37,10 @@ Needs [Quarto](https://quarto.org) 1.11 or newer.
 uv venv .venv --python 3.12 && uv pip install --python .venv/bin/python -r requirements.txt -r requirements-build.txt
 .venv/bin/python -m ipykernel install --user --name it590      # kernel used by the .qmd files
 export QUARTO_PYTHON=$PWD/.venv/bin/python
-quarto render lectures/L01-explain-predict-least-squares/L01.qmd   # slides, handouts, notebook → _site/
-.venv/bin/python -m playwright install chromium || true          # only if Google Chrome is not installed
-.venv/bin/python scripts/print_slides.py _site/lectures/L01-explain-predict-least-squares/L01-slides.html _release/L01/IT590_L01_slides.pdf
+quarto render lectures/L01-explain-predict-least-squares/L01.qmd   # notebook + readable HTML → _site/
+cp _site/lectures/L01-explain-predict-least-squares/L01-notebook.ipynb notebooks/IT590_L01.ipynb
+.venv/bin/python scripts/print_page.py _site/lectures/L01-explain-predict-least-squares/L01-notebook.html \
+    _release/L01/IT590_L01_readable.pdf                         # needs Google Chrome
 ```
 
 ## Sources
