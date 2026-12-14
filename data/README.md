@@ -1,27 +1,40 @@
 # Course datasets: provenance and licences
 
-Every dataset here is redistributed under its original licence, with attribution. Lectures and
-tutorials load these copies when they are available and otherwise download the original from the
-source listed below.
+Every dataset here is redistributed under its original licence, with attribution. Notebooks load
+these copies straight from this repository on GitHub.
 
 ## `bikeshare_day.csv`
 
 - **What:** daily bike rentals from Capital Bikeshare, Washington D.C., 1 January 2011 to
   31 December 2012 (731 days), with calendar and weather information.
 - **Source:** UCI Machine Learning Repository, dataset 275 "Bike Sharing" (Fanaee-T 2013),
-  <https://doi.org/10.24432/C5W894>. This is `day.csv` from the original zip, unchanged and
-  renamed.
+  <https://doi.org/10.24432/C5W894>, file `day.csv` from the original zip
+  (SHA-256 `a6bcf826782d3c0fbfdcbeead17cd0884185a0dafe8ff10cd48a874ee7ba18be`).
 - **Licence:** CC BY 4.0. The dataset authors ask that you cite: Fanaee-T, H. and Gama, J. (2013),
   "Event labeling combining ensemble detectors and background knowledge", *Progress in Artificial
   Intelligence* 2(2–3), 113–127, <https://doi.org/10.1007/s13748-013-0040-3>.
-- **SHA-256:** `a6bcf826782d3c0fbfdcbeead17cd0884185a0dafe8ff10cd48a874ee7ba18be`
+- **Changes (a tidied copy, so a notebook loads it in one line):** columns renamed, codes turned
+  into labels, and scaled values put back in natural units. Nothing else was changed.
+
+  | Column | From `day.csv` |
+  |---|---|
+  | `date` | `dteday` |
+  | `is_2012` | `yr` (0 = 2011, 1 = 2012) |
+  | `season` | `season`: 1 winter, 2 spring, 3 summer, 4 fall (see the note below) |
+  | `weather` | `weathersit`: 1 clear, 2 mist, 3 rain_snow |
+  | `workingday` | `workingday` |
+  | `temp_c` | `temp` × 41, °C, 1 decimal |
+  | `feels_c` | `atemp` × 50, feels-like °C, 1 decimal |
+  | `humidity` | `hum` × 100, %, whole number |
+  | `wind` | `windspeed` × 67, 1 decimal (the Readme gives no unit) |
+  | `rentals` | `cnt` |
+
+- **SHA-256 of this copy:** `db5bb04080effccd580fff5e9210c0f687e661e94642fe9718e738ea77af65c4`
 - **Data notes:**
-  - According to the dataset's Readme, `temp` is °C divided by 41, `atemp` (feels-like) is °C
-    divided by 50, `hum` is humidity divided by 100 and `windspeed` is divided by 67. Course code
-    multiplies them back.
+  - The scale factors come from the dataset's Readme.
   - **Season codes:** the Readme labels them 1 = spring, 2 = summer, 3 = fall, 4 = winter, but the
     dates in the file show code 1 = 21 Dec to 20 Mar, 2 = 21 Mar to 20 Jun, 3 = 21 Jun to 22 Sep and
-    4 = 23 Sep to 20 Dec. Course code therefore uses 1 = winter, 2 = spring, 3 = summer, 4 = fall.
+    4 = 23 Sep to 20 Dec. This copy therefore uses 1 = winter, 2 = spring, 3 = summer, 4 = fall.
   - `weathersit` = 4 (heavy rain/snow) never occurs in the daily file.
 
 ## `real_estate_valuation.csv`
