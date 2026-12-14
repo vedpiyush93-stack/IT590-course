@@ -1,0 +1,23 @@
+/*-- scss:defaults --*/
+$presentation-font-size-root: 34px;
+$presentation-h2-font-size: 1.45em;
+$link-color: #1f5fa8;
+$presentation-heading-color: #1b2a3a;
+$code-block-font-size: 0.6em;
+
+/*-- scss:rules --*/
+.reveal .slide-number { font-size: 0.5em; }
+.reveal .footer { font-size: 0.45em; color: #667; }
+.reveal table { font-size: 0.62em; }
+.reveal .cite-box {
+  font-size: 0.5em; color: #556; border-top: 1px solid #ccd; margin-top: 0.6em; padding-top: 0.2em;
+}
+.reveal .takeaway {
+  border-left: 6px solid #1f5fa8; background: #f2f6fb; padding: 0.3em 0.7em; margin-top: 0.4em;
+}
+.reveal .small { font-size: 0.7em; }
+.reveal .math-box {
+  background: #fbf8f1; border: 1px solid #e6dcc4; border-radius: 6px; padding: 0.2em 0.6em;
+}
+.reveal pre code { max-height: 520px; }
+.reveal .cell-output-stdout pre code { font-size: 0.85em; }

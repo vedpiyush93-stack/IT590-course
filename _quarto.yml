@@ -1,0 +1,17 @@
+project:
+  type: default
+  output-dir: _site
+  render:
+    - lectures/*/*.qmd
+    - tutorials/*/*.qmd
+  post-render:
+    - scripts/clean_notebooks.py
+
+bibliography: references.bib
+link-citations: true
+
+jupyter: it590
+
+execute:
+  warning: false
+  freeze: auto

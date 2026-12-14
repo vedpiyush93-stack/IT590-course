@@ -1,0 +1,15 @@
+# Python environment and caches
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# Quarto build output (rendered locally; release files go to Google Classroom)
+_site/
+_release/
+_freeze/
+.quarto/
+*.quarto_ipynb
+*_files/
+
+# OS
+.DS_Store

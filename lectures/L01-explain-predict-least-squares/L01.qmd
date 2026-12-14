@@ -1,0 +1,746 @@
+---
+title: "Lecture 1: Two jobs for a regression"
+subtitle: "Explanation vs prediction · least squares · reading coefficients"
+author: "Ved Piyush"
+institute: "IT590 Advanced Statistical Tools for Data Science · DAU · Winter 2026-27"
+jupyter: it590
+format:
+  revealjs:
+    output-file: L01-slides.html
+    theme: [default, ../../styles/it590.scss]
+    slide-number: true
+    footer: "IT590 · Lecture 1 · Module 1A"
+    html-math-method: mathml
+    echo: false
+    fig-width: 9
+    fig-height: 4.4
+    fig-dpi: 150
+  html:
+    output-file: L01-handout.html
+    toc: true
+    toc-depth: 2
+    echo: true
+    fig-width: 7
+    fig-height: 3.8
+  pdf:
+    output-file: L01-handout.pdf
+    pdf-engine: xelatex
+    toc: true
+    echo: true
+    fig-width: 6.5
+    fig-height: 3.4
+    fontsize: 11pt
+    geometry: margin=2.2cm
+    colorlinks: true
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,breakanywhere,commandchars=\\\{\}}
+  ipynb:
+    output-file: L01-notebook.ipynb
+    echo: true
+---
+
+::: {.content-visible unless-format="revealjs"}
+## Setup
+
+Run these two cells first. They load the packages and the data used throughout the lecture. On Colab the data download straight from the UCI repository.
+:::
+
+```{python}
+#| label: setup
+# Setup: packages, plotting style and a helper for small tables.
+import io
+import urllib.request
+import zipfile
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import statsmodels.formula.api as smf
+from IPython.display import Markdown
+from statsmodels.stats.outliers_influence import variance_inflation_factor
+
+plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False, "font.size": 11})
+
+
+def show_table(df, fmt):
+    """Display a small DataFrame as a Markdown table (works on slides, handout and notebook)."""
+    out = df.copy()
+    for col, f in fmt.items():
+        out[col] = out[col].map(lambda v, f=f: "" if pd.isna(v) else f.format(v))
+    header = "| " + " | ".join([out.index.name or ""] + list(out.columns)) + " |"
+    rule = "|" + "|".join([":--"] + ["--:"] * len(out.columns)) + "|"
+    rows = ["| " + " | ".join([str(i)] + [str(v) for v in r]) + " |" for i, r in out.iterrows()]
+    return Markdown("\n".join([header, rule, *rows]))
+```
+
+```{python}
+#| label: load-data
+# Data: daily Capital Bikeshare rentals, Washington D.C., 2011-2012.
+# Source: UCI Machine Learning Repository, dataset 275 (Fanaee-T 2013), licence CC BY 4.0.
+# Uses the course copy in data/ when it exists, otherwise downloads the original from UCI.
+UCI_ZIP = "https://archive.ics.uci.edu/static/public/275/bike+sharing+dataset.zip"
+
+
+def load_bikeshare():
+    for folder in [Path("data"), Path("../data"), Path("../../data")]:
+        if (folder / "bikeshare_day.csv").exists():
+            return pd.read_csv(folder / "bikeshare_day.csv")
+    with urllib.request.urlopen(UCI_ZIP) as resp:
+        archive = zipfile.ZipFile(io.BytesIO(resp.read()))
+    return pd.read_csv(archive.open("day.csv"))
+
+
+raw = load_bikeshare()
+
+# Put variables back on their natural scales. The dataset's Readme says temp was divided
+# by 41, atemp (feels-like temperature) by 50, humidity by 100 and wind speed by 67.
+# Season codes follow the calendar dates in the data: code 1 = 21 Dec to 20 Mar (winter).
+# (The Readme labels code 1 "spring", which does not match the dates; see data/README.md.)
+day = pd.DataFrame({
+    "date": pd.to_datetime(raw["dteday"]),
+    "year": raw["yr"].map({0: 2011, 1: 2012}),
+    "season": pd.Categorical(raw["season"].map({1: "winter", 2: "spring", 3: "summer", 4: "fall"}),
+                             categories=["winter", "spring", "summer", "fall"]),
+    "workingday": raw["workingday"],
+    "weather": pd.Categorical(raw["weathersit"].map({1: "clear", 2: "mist", 3: "rain_snow"}),
+                              categories=["clear", "mist", "rain_snow"]),
+    "temp_c": raw["temp"] * 41,
+    "feels_c": raw["atemp"] * 50,
+    "humidity": raw["hum"] * 100,
+    "wind": raw["windspeed"] * 67,
+    "rentals": raw["cnt"],
+})
+day["is_2012"] = (day["year"] == 2012).astype(int)
+```
+
+::: {.content-visible unless-format="revealjs"}
+```{python}
+#| label: preview
+day[["date", "year", "season", "weather", "temp_c", "feels_c", "rentals"]].head().round(1)
+```
+:::
+
+# Welcome to IT590
+
+## What this course is for
+
+Questions that sound simple and are easy to get wrong:
+
+- Did the new feature actually increase sales, or is it just noise?
+- Is the new model really better than the old one?
+- How sure are we about this number before it goes to leadership?
+- What do we do when a third of the data is missing?
+
+This course is about answering them properly, in Python, on real data.
+
+## Six modules, 39 lectures
+
+| | Module | Lectures |
+|:--|:--|--:|
+| **1** | **Regression, done properly** (starts today) | 7 |
+| 2 | How sure are you? | 5 |
+| 3 | Is the new model actually better? | 5 |
+| 4 | A/B testing | 7 |
+| 5 | Bayesian thinking | 8 |
+| 6 | Messy data | 5 |
+| + | Case studies | 2 |
+
+## How the course runs
+
+:::: {.columns}
+::: {.column width="55%"}
+**Each week:** 3 lectures and 1 tutorial.
+
+**Tutorials:**
+
+- about 15 min: recap of the week's lectures
+- about 35 min: you work on one real problem
+- last 10 min: a short answer slip on paper, laptops closed
+
+Best 10 of about 12 slips count.
+:::
+::: {.column width="45%"}
+| Component | Weight |
+|:--|--:|
+| Tutorial exercises | 10% |
+| Project (groups of 2 or 3) | 20% |
+| In-semester exam, 13 to 17 March | 30% |
+| End-semester exam, 3 to 11 May | 40% |
+
+AI tools: fine in the project if you say how you used them; not in tutorials or exams.
+:::
+::::
+
+## Materials and tools
+
+- **Google Classroom** has everything. For each lecture: slides, a handout with the maths in full, and a notebook that opens in Colab.
+- **Python:** pandas, statsmodels, scikit-learn. Use Colab or your own laptop (setup guide in "Start here").
+- **Main book:** *An Introduction to Statistical Learning with Applications in Python* [@islp2023], free at statlearning.com.
+- Every slide says where its material comes from. Sources are free to read.
+
+# Two jobs for a regression
+
+## Capital Bikeshare, Washington D.C., 2011–2012
+
+```{python}
+#| label: plot-rentals
+fig, ax = plt.subplots(figsize=(9, 3.0))
+pts = ax.scatter(day["date"], day["rentals"], c=day["temp_c"], cmap="coolwarm", s=12)
+fig.colorbar(pts, ax=ax, label="temperature (°C)")
+ax.set_ylabel("bike rentals per day")
+plt.tight_layout()
+plt.show()
+```
+
+731 days: rentals, temperature, weather, season, working day or not. Data: @uci_bikesharing, described in @fanaee2013.
+
+## Two colleagues, two questions
+
+:::: {.columns}
+::: {.column width="50%"}
+**Operations team**
+
+"How many bikes will be rented tomorrow?"
+
+→ **prediction**
+:::
+::: {.column width="50%"}
+**City transport team**
+
+"How much do warmer days increase rentals?"
+
+→ **explanation**
+:::
+::::
+
+Same data, same tool (linear regression), different job, so different choices.
+
+::: {.cite-box}
+@islp2023, sec. 2.1.1, pp. 17–19 ("prediction" and "inference"); @shmueli2010.
+:::
+
+## What changes with the job
+
+| | Predict | Explain |
+|:--|:--|:--|
+| You care about | $\hat y$ for new days | $\hat\beta$, and how sure you are of it |
+| Judge the model by | error on days it has not seen | whether $\hat\beta$ answers the question |
+| Two predictors that move together | mostly harmless | a real problem |
+| A good answer sounds like | "about 5,200 rentals tomorrow" | "1°C warmer: about 120 more rentals, comparing similar days" |
+
+::: {.takeaway}
+Today: one model that is **fine for prediction** and **useless for explanation**.
+:::
+
+::: {.cite-box}
+Adapted from @shmueli2010.
+:::
+
+# Least squares
+
+## The linear model
+
+$$
+y_i = \beta_0 + \beta_1 x_{i1} + \dots + \beta_p x_{ip} + \varepsilon_i, \qquad i = 1, \dots, n
+$$
+
+Stacked over the $n$ days:
+
+$$
+\mathbf{y} = \mathbf{X}\boldsymbol\beta + \boldsymbol\varepsilon, \qquad
+\mathbf{X} = \begin{pmatrix} 1 & x_{11} & \cdots & x_{1p} \\ \vdots & \vdots & & \vdots \\ 1 & x_{n1} & \cdots & x_{np} \end{pmatrix}
+\in \mathbb{R}^{n \times (p+1)}
+$$
+
+Here $y_i$ = rentals on day $i$; the $x$'s are temperature, year, season, weather and so on.
+
+::: {.cite-box}
+@islp2023, sec. 3.2, pp. 80–81; @esl2009, eq. (3.1), p. 44.
+:::
+
+## Least squares: make the residuals small
+
+:::: {.columns}
+::: {.column width="58%"}
+```{python}
+#| label: plot-residuals
+m1 = smf.ols("rentals ~ temp_c", data=day).fit()
+rng = np.random.default_rng(1)
+some = day.iloc[rng.choice(len(day), 18, replace=False)]
+fig, ax = plt.subplots(figsize=(5.4, 3.5))
+ax.scatter(day["temp_c"], day["rentals"], s=8, color="0.75")
+grid = np.linspace(day["temp_c"].min(), day["temp_c"].max(), 2)
+ax.plot(grid, m1.params["Intercept"] + m1.params["temp_c"] * grid, color="tab:blue", lw=2.5)
+ax.vlines(some["temp_c"], some["rentals"], m1.predict(some), color="tab:red", lw=1.3)
+ax.scatter(some["temp_c"], some["rentals"], s=16, color="black", zorder=3)
+ax.set_xlabel("temperature (°C)")
+ax.set_ylabel("rentals")
+plt.tight_layout()
+plt.show()
+```
+:::
+::: {.column width="42%"}
+Residual: $e_i = y_i - \mathbf{x}_i^\top\boldsymbol\beta$ (red lines).
+
+Least squares picks $\boldsymbol\beta$ to minimise
+
+$$
+\text{RSS}(\boldsymbol\beta) = \sum_{i=1}^n (y_i - \mathbf{x}_i^\top\boldsymbol\beta)^2
+$$
+
+$$
+\phantom{\text{RSS}(\boldsymbol\beta)} = \lVert \mathbf{y} - \mathbf{X}\boldsymbol\beta \rVert^2
+$$
+:::
+::::
+
+::: {.cite-box}
+@islp2023, sec. 3.1.1, p. 71; @esl2009, eq. (3.2), p. 44.
+:::
+
+## Solving it: the normal equations
+
+::: {.math-box}
+Differentiate and set to zero:
+$$
+\frac{\partial\,\text{RSS}}{\partial \boldsymbol\beta} = -2\,\mathbf{X}^\top(\mathbf{y} - \mathbf{X}\boldsymbol\beta) = \mathbf{0}
+\quad\Longrightarrow\quad
+\mathbf{X}^\top\mathbf{X}\,\hat{\boldsymbol\beta} = \mathbf{X}^\top\mathbf{y}
+$$
+If the columns of $\mathbf{X}$ are linearly independent:
+$\hat{\boldsymbol\beta} = (\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{X}^\top\mathbf{y}$.
+:::
+
+With one predictor this is the familiar
+
+$$
+\hat\beta_1 = \frac{\sum_i (x_i - \bar x)(y_i - \bar y)}{\sum_i (x_i - \bar x)^2}, \qquad \hat\beta_0 = \bar y - \hat\beta_1 \bar x .
+$$
+
+Full derivation, and a version without calculus: handout, Appendix A.
+
+::: {.cite-box}
+@esl2009, eqs. (3.3)–(3.6), p. 45; @islp2023, eq. (3.4), p. 71.
+:::
+
+## Least squares is a projection
+
+:::: {.columns}
+::: {.column width="48%"}
+```{python}
+#| label: plot-projection
+x_vec, y_vec = np.array([3.0, 1.0]), np.array([1.4, 2.7])
+y_hat = (x_vec @ y_vec) / (x_vec @ x_vec) * x_vec
+fig, ax = plt.subplots(figsize=(4.4, 3.3))
+ax.plot([-0.4 * x_vec[0], 1.45 * x_vec[0]], [-0.4 * x_vec[1], 1.45 * x_vec[1]], color="0.6", lw=2)
+arrow = dict(arrowstyle="-|>", lw=2, mutation_scale=16)
+ax.annotate("", xy=y_vec, xytext=(0, 0), arrowprops={**arrow, "color": "black"})
+ax.annotate("", xy=y_hat, xytext=(0, 0), arrowprops={**arrow, "color": "tab:blue"})
+ax.annotate("", xy=y_vec, xytext=y_hat, arrowprops={**arrow, "color": "tab:red"})
+u = x_vec / np.linalg.norm(x_vec)
+v = (y_vec - y_hat) / np.linalg.norm(y_vec - y_hat)
+s = 0.18
+ax.plot(*np.array([y_hat + s * v, y_hat + s * v - s * u, y_hat - s * u]).T, color="0.3", lw=1)
+ax.text(*(y_vec + [-0.35, 0.12]), r"$\mathbf{y}$", fontsize=15)
+ax.text(*(y_hat + [0.05, -0.45]), r"$\hat{\mathbf{y}} = \mathbf{X}\hat{\beta}$", fontsize=14, color="tab:blue")
+ax.text(*((y_vec + y_hat) / 2 + [0.08, 0]), r"$\mathbf{e}$", fontsize=15, color="tab:red")
+ax.text(3.2, 1.3, "column space\nof $\\mathbf{X}$", fontsize=11, color="0.4")
+ax.set_xlim(-1.4, 4.7)
+ax.set_ylim(-0.6, 3.1)
+ax.set_aspect("equal")
+ax.axis("off")
+plt.tight_layout()
+plt.show()
+```
+:::
+::: {.column width="52%"}
+$\hat{\mathbf{y}} = \mathbf{H}\mathbf{y}$, with $\mathbf{H} = \mathbf{X}(\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{X}^\top$, the "hat" matrix.
+
+The normal equations say $\mathbf{X}^\top\mathbf{e} = \mathbf{0}$: the residual is **perpendicular to every column** of $\mathbf{X}$.
+
+So, with an intercept, residuals sum to zero and are uncorrelated with every predictor **by construction**.
+
+"My residuals are uncorrelated with my predictors" proves nothing about the model.
+:::
+::::
+
+::: {.cite-box}
+@esl2009, eq. (3.7) and Fig. 3.2, p. 46.
+:::
+
+## Check: the maths and the software agree
+
+```{python}
+#| label: normal-equations
+#| echo: true
+m1 = smf.ols("rentals ~ temp_c", data=day).fit()          # statsmodels
+
+X = np.column_stack([np.ones(len(day)), day["temp_c"]])   # by hand
+y = day["rentals"].to_numpy()
+beta_hat = np.linalg.solve(X.T @ X, X.T @ y)              # solve X'X b = X'y
+
+print("normal equations:", beta_hat.round(2))
+print("statsmodels:     ", m1.params.to_numpy().round(2))
+print("X'e:             ", (X.T @ (y - X @ beta_hat)).round(6))
+```
+
+Solve the normal equations with `np.linalg.solve`. Inverting $\mathbf{X}^\top\mathbf{X}$ is slower and less accurate.
+
+## When is $\hat{\boldsymbol\beta}$ unique, and when is it fragile?
+
+- **Unique** when $\mathbf{X}^\top\mathbf{X}$ is invertible, that is, when no column of $\mathbf{X}$ is an exact combination of the others.
+- **Not unique:** temperature in °C *and* °F in the same model. Infinitely many $\hat{\boldsymbol\beta}$ give the same fit. statsmodels warns but still prints numbers (handout, A6).
+- **Fragile:** columns that are *nearly* combinations of each other. $\hat{\boldsymbol\beta}$ is unique, but $(\mathbf{X}^\top\mathbf{X})^{-1}$ has huge entries, so $\hat{\boldsymbol\beta}$ swings with small changes in the data.
+
+Keep the last point in mind; we meet it on real data later today.
+
+## How uncertain is $\hat{\boldsymbol\beta}$? A preview
+
+::: {.math-box}
+If $\mathbb{E}[\boldsymbol\varepsilon \mid \mathbf{X}] = \mathbf{0}$, then $\mathbb{E}[\hat{\boldsymbol\beta} \mid \mathbf{X}] = \boldsymbol\beta$ (unbiased).
+
+If also $\operatorname{Var}(\boldsymbol\varepsilon \mid \mathbf{X}) = \sigma^2\mathbf{I}$, then
+$\operatorname{Var}(\hat{\boldsymbol\beta} \mid \mathbf{X}) = \sigma^2(\mathbf{X}^\top\mathbf{X})^{-1}$.
+:::
+
+- The `std err` column is the square root of the diagonal, with $\hat\sigma^2 = \text{RSS}/(n-p-1)$.
+- $\sigma^2\mathbf{I}$ means *every day has the same spread* and *days are independent*. Neither holds for bike rentals.
+- Lecture 2 deals with unequal spread, Lecture 3 with dependence. Until then, treat `std err` as optimistic.
+
+::: {.cite-box}
+@esl2009, eq. (3.8), p. 47; @islp2023, sec. 3.1.2, pp. 72–77. Proofs: handout, A4.
+:::
+
+# Reading the output
+
+## Fitting a regression in Python
+
+```{python}
+#| label: fit-m1
+#| echo: true
+m1 = smf.ols("rentals ~ temp_c", data=day).fit()
+print(m1.summary().tables[1])
+print(f"R-squared: {m1.rsquared:.3f}   n = {int(m1.nobs)}")
+```
+
+The formula `"rentals ~ temp_c"` means rentals explained by temperature, plus an intercept.
+
+::: {.cite-box}
+statsmodels formula interface [@seabold2010]. Follows the idea of the @islp2023 lab, sec. 3.6.2, p. 117, which builds $\mathbf{X}$ by hand.
+:::
+
+```{python}
+#| label: m1-numbers
+b0, b1, se1 = m1.params["Intercept"], m1.params["temp_c"], m1.bse["temp_c"]
+ci_lo, ci_hi = m1.conf_int().loc["temp_c"]
+r2_1 = m1.rsquared
+t_min = day["temp_c"].min()
+```
+
+## What each number means
+
+- **`temp_c` = `{python} f"{b1:.0f}"`.** Comparing days, a day 1°C warmer has on average `{python} f"{b1:.0f}"` more rentals.
+- **Intercept = `{python} f"{b0:,.0f}"`.** The predicted rentals at 0°C. The data never go below `{python} f"{t_min:.1f}"`°C, so don't interpret it.
+- **`std err` = `{python} f"{se1:.1f}"`.** How much $\hat\beta_1$ would vary from sample to sample, *if* the assumptions held.
+- **`t`** = coef / std err. **`P>|t|`** tests $\beta_1 = 0$. **`[0.025, 0.975]`** is a 95% confidence interval: `{python} f"{ci_lo:.0f}"` to `{python} f"{ci_hi:.0f}"`.
+- **$R^2$ = `{python} f"{r2_1:.2f}"`.** Temperature alone accounts for `{python} f"{100 * r2_1:.0f}"`% of the day-to-day variation in rentals.
+
+::: {.cite-box}
+@islp2023, secs. 3.1.2–3.1.3, pp. 72–80.
+:::
+
+## What the output does *not* say
+
+- A tiny p-value is not a big or important effect. It only says $\beta_1$ is probably not exactly 0.
+- $R^2$ = `{python} f"{r2_1:.2f}"` does not mean "`{python} f"{100 * r2_1:.0f}"`% accurate", and a high $R^2$ does not make the model right.
+- Nothing here says temperature *causes* the rentals.
+- `std err` assumes independent days with equal spread (previous section).
+
+## Comparisons, not effects
+
+- **Say:** "Days that are 1°C warmer have, on average, `{python} f"{b1:.0f}"` more rentals."
+- **Avoid:** "Raising the temperature by 1°C causes `{python} f"{b1:.0f}"` more rentals."
+- Nobody raised the temperature. Warmer days differ from colder days in other ways too: season, weather, which year it was.
+
+The coefficient is a comparison between days *in the data*. Turning it into a cause needs a design, which is Module 4.
+
+::: {.cite-box}
+@ros2020, sec. 6.3, p. 84 ("Interpret coefficients as comparisons, not effects").
+:::
+
+# What does "holding fixed" mean?
+
+## Add more predictors: the temperature coefficient moves
+
+```{python}
+#| label: fit-m2-m3
+#| echo: true
+m2 = smf.ols("rentals ~ temp_c + is_2012", data=day).fit()
+m3 = smf.ols("rentals ~ temp_c + is_2012 + season + weather"
+             " + workingday + humidity + wind", data=day).fit()
+```
+
+```{python}
+#| label: tab-m1-m3
+coef_path = pd.DataFrame({
+    "temp_c coefficient": [m.params["temp_c"] for m in (m1, m2, m3)],
+    "std err": [m.bse["temp_c"] for m in (m1, m2, m3)],
+    "R²": [m.rsquared for m in (m1, m2, m3)],
+}, index=pd.Index(["temp only", "+ year", "+ year, season, weather, working day, humidity, wind"],
+                  name="model"))
+show_table(coef_path, {"temp_c coefficient": "{:.0f}", "std err": "{:.1f}", "R²": "{:.2f}"})
+```
+
+```{python}
+#| label: year-gap
+by_year = day.groupby("year")[["rentals", "temp_c"]].mean()
+gap = by_year.loc[2012, "rentals"] - by_year.loc[2011, "rentals"]
+b3, se3 = m3.params["temp_c"], m3.bse["temp_c"]
+```
+
+Average rentals rose by `{python} f"{gap:,.0f}"` a day from 2011 to 2012, while average temperature barely changed (`{python} f"{by_year.loc[2011, 'temp_c']:.1f}"`°C vs `{python} f"{by_year.loc[2012, 'temp_c']:.1f}"`°C). Warm days are also not spread evenly over seasons and weather types.
+
+## Reading a coefficient in a multiple regression
+
+::: {.takeaway}
+"Comparing days in the same year, season and weather type, with the same working-day status, humidity and wind, a day 1°C warmer has on average `{python} f"{b3:.0f}"` more rentals."
+:::
+
+- A coefficient answers a question that depends on **what else is in the model**.
+- Three models, three questions, three answers (`{python} f"{b1:.0f}"`, `{python} f"{m2.params['temp_c']:.0f}"`, `{python} f"{b3:.0f}"`). None of them is "the effect of temperature".
+
+::: {.cite-box}
+@islp2023, sec. 3.2.1, p. 81; @ros2020, sec. 10.2, p. 133.
+:::
+
+## Categories are compared with a baseline
+
+```{python}
+#| label: tab-categories
+cat_rows = ["season[T.spring]", "season[T.summer]", "season[T.fall]",
+            "weather[T.mist]", "weather[T.rain_snow]"]
+cats = pd.DataFrame({"coefficient": m3.params[cat_rows], "std err": m3.bse[cat_rows]})
+cats.index = ["spring vs winter", "summer vs winter", "fall vs winter",
+              "mist vs clear", "rain/snow vs clear"]
+cats.index.name = "compared with the baseline"
+show_table(cats, {"coefficient": "{:+,.0f}", "std err": "{:.0f}"})
+```
+
+- At the same temperature (and the rest), a fall day has about `{python} f"{m3.params['season[T.fall]']:,.0f}"` more rentals than a winter day.
+- Why is summer *below* spring? "Same temperature" means a mild summer day; summer's heat is already in `temp_c`.
+- Changing the baseline changes these numbers, not the predictions.
+
+::: {.cite-box}
+@islp2023, sec. 3.3.1, pp. 91–94.
+:::
+
+## Feels-like temperature: almost a copy
+
+:::: {.columns}
+::: {.column width="55%"}
+```{python}
+#| label: plot-temp-feels
+r_tf = day["temp_c"].corr(day["feels_c"])
+fig, ax = plt.subplots(figsize=(4.6, 3.4))
+ax.scatter(day["temp_c"], day["feels_c"], s=8, color="tab:purple", alpha=0.6)
+ax.set_xlabel("temperature (°C)")
+ax.set_ylabel("feels-like temperature (°C)")
+plt.tight_layout()
+plt.show()
+```
+:::
+::: {.column width="45%"}
+Correlation: **`{python} f"{r_tf:.3f}"`**.
+
+We add `feels_c` to the full model.
+
+**Before the next slide:** what do you expect to happen to
+
+1. the predictions?
+2. the `temp_c` coefficient?
+:::
+::::
+
+## Predictions: unchanged. Coefficients: chaos.
+
+```{python}
+#| label: fit-m4
+#| echo: true
+m4 = smf.ols("rentals ~ temp_c + feels_c + is_2012 + season + weather"
+             " + workingday + humidity + wind", data=day).fit()
+```
+
+```{python}
+#| label: tab-m3-m4
+def vif(model, name):
+    return variance_inflation_factor(model.model.exog, model.model.exog_names.index(name))
+
+
+def test_rmse(formula, seed=590, frac_train=0.75):
+    idx = np.random.default_rng(seed).permutation(len(day))
+    cut = int(frac_train * len(day))
+    train, test = day.iloc[idx[:cut]], day.iloc[idx[cut:]]
+    fit = smf.ols(formula, data=train).fit()
+    return np.sqrt(np.mean((test["rentals"] - fit.predict(test)) ** 2))
+
+
+f3, f4 = m3.model.formula, m4.model.formula
+compare = pd.DataFrame({
+    "temp_c coef": [m3.params["temp_c"], m4.params["temp_c"]],
+    "std err": [m3.bse["temp_c"], m4.bse["temp_c"]],
+    "feels_c coef": [np.nan, m4.params["feels_c"]],
+    "VIF(temp_c)": [vif(m3, "temp_c"), vif(m4, "temp_c")],
+    "R²": [m3.rsquared, m4.rsquared],
+    "test RMSE": [test_rmse(f3), test_rmse(f4)],
+}, index=pd.Index(["without feels_c", "with feels_c"], name="full model"))
+show_table(compare, {"temp_c coef": "{:.0f}", "std err": "{:.1f}", "feels_c coef": "{:.0f}",
+                     "VIF(temp_c)": "{:.1f}", "R²": "{:.3f}", "test RMSE": "{:,.0f}"})
+```
+
+```{python}
+#| label: vif-numbers
+se_ratio = m4.bse["temp_c"] / m3.bse["temp_c"]
+vif_ratio_sqrt = np.sqrt(vif(m4, "temp_c") / vif(m3, "temp_c"))
+```
+
+- $R^2$ and test error (on 25% of days held out) barely move.
+- The `temp_c` standard error is `{python} f"{se_ratio:.1f}"` times larger. Theory predicts $\sqrt{\text{VIF ratio}}$ = `{python} f"{vif_ratio_sqrt:.1f}"`: $\operatorname{Var}(\hat\beta_j) \propto \text{VIF}_j = 1/(1 - R_j^2)$.
+
+::: {.cite-box}
+VIF: @islp2023, sec. 3.3.3, pp. 106–108; derivation in handout, A5.
+:::
+
+## Refit on 200 random halves of the data
+
+```{python}
+#| label: plot-halves
+draws = {"without feels_c": [], "with feels_c": []}
+for seed in range(200):
+    half = day.sample(frac=0.5, random_state=seed)
+    draws["without feels_c"].append(smf.ols(f3, data=half).fit().params["temp_c"])
+    draws["with feels_c"].append(smf.ols(f4, data=half).fit().params["temp_c"])
+lo3, hi3 = min(draws["without feels_c"]), max(draws["without feels_c"])
+lo4, hi4 = min(draws["with feels_c"]), max(draws["with feels_c"])
+
+fig, ax = plt.subplots(figsize=(9, 2.4))
+bins = np.linspace(lo4 - 5, hi4 + 5, 50)
+ax.hist(draws["with feels_c"], bins=bins, color="tab:orange", alpha=0.75, label="with feels_c")
+ax.hist(draws["without feels_c"], bins=bins, color="tab:blue", alpha=0.75, label="without feels_c")
+ax.axvline(0, color="0.3", lw=1)
+ax.set_xlabel("temp_c coefficient (extra rentals per °C)")
+ax.set_ylabel("number of refits")
+ax.legend(frameon=False)
+plt.tight_layout()
+plt.show()
+```
+
+- Without `feels_c`: between `{python} f"{lo3:.0f}"` and `{python} f"{hi3:.0f}"`. With it: between **`{python} f"{lo4:.0f}"` and `{python} f"{hi4:.0f}"`**, sometimes even negative.
+- "Hold feels-like temperature fixed and raise the actual temperature by 1°C" describes days that hardly exist.
+
+## Back to the two jobs
+
+:::: {.columns}
+::: {.column width="50%"}
+**Operations (prediction)**
+
+Either model is fine. Test error `{python} f"{compare.loc['without feels_c', 'test RMSE']:,.0f}"` vs `{python} f"{compare.loc['with feels_c', 'test RMSE']:,.0f}"` rentals.
+:::
+::: {.column width="50%"}
+**Transport team (explanation)**
+
+The model with both temperatures cannot answer the question. Choose predictors for the **question**, not for $R^2$.
+:::
+::::
+
+::: {.takeaway}
+A model can predict well and still have coefficients that mean nothing.
+:::
+
+# Wrapping up
+
+## Before you report a coefficient
+
+1. **Which job?** Explain or predict.
+2. **Compared with what?** Which variables are held fixed?
+3. **Units and range.** No stories about 0°C when the data start at `{python} f"{t_min:.1f}"`°C.
+4. **Is it nearly a copy of another variable?** Check correlations and VIFs.
+5. **Can you trust the `std err`?** Not yet: Lectures 2 and 3.
+6. **Comparison or cause?** Causal claims need a design (Module 4).
+
+## Next time, and what to read
+
+- **Lecture 2:** interactions (does heat matter more in winter?), transformations, and checking a fit for outliers and unequal spread.
+- **Tutorial 1 (this week):** a Python warm-up, then your first regression on new data.
+- **Read:** @islp2023, sec. 2.1.1 (pp. 17–19), secs. 3.1–3.2 (pp. 70–91), sec. 3.3.1 (pp. 91–94).
+- **Optional:** @ros2020, sec. 6.3 and ch. 10 (free online); @shmueli2010, secs. 1–2.
+
+::: {.content-visible unless-format="revealjs"}
+
+# Appendix A: the maths in full
+
+**A1. The normal equations by calculus.** Expand
+$\text{RSS}(\boldsymbol\beta) = (\mathbf{y} - \mathbf{X}\boldsymbol\beta)^\top(\mathbf{y} - \mathbf{X}\boldsymbol\beta) = \mathbf{y}^\top\mathbf{y} - 2\boldsymbol\beta^\top\mathbf{X}^\top\mathbf{y} + \boldsymbol\beta^\top\mathbf{X}^\top\mathbf{X}\boldsymbol\beta$.
+Using $\partial(\mathbf{a}^\top\boldsymbol\beta)/\partial\boldsymbol\beta = \mathbf{a}$ and $\partial(\boldsymbol\beta^\top\mathbf{A}\boldsymbol\beta)/\partial\boldsymbol\beta = 2\mathbf{A}\boldsymbol\beta$ for symmetric $\mathbf{A}$, the gradient is $-2\mathbf{X}^\top\mathbf{y} + 2\mathbf{X}^\top\mathbf{X}\boldsymbol\beta$. Setting it to zero gives $\mathbf{X}^\top\mathbf{X}\hat{\boldsymbol\beta} = \mathbf{X}^\top\mathbf{y}$. The Hessian $2\mathbf{X}^\top\mathbf{X}$ is positive semi-definite, so RSS is convex and any solution is a minimum. It is positive definite, and the minimum unique, exactly when $\mathbf{X}$ has full column rank [@esl2009, eqs. (3.3)–(3.6), p. 45].
+
+**A2. The same result without calculus.** Let $\hat{\boldsymbol\beta}$ solve the normal equations and $\mathbf{e} = \mathbf{y} - \mathbf{X}\hat{\boldsymbol\beta}$, so $\mathbf{X}^\top\mathbf{e} = \mathbf{0}$. For any $\mathbf{b}$, write $\mathbf{y} - \mathbf{X}\mathbf{b} = \mathbf{e} + \mathbf{X}(\hat{\boldsymbol\beta} - \mathbf{b})$. The cross term $2\,\mathbf{e}^\top\mathbf{X}(\hat{\boldsymbol\beta} - \mathbf{b})$ is zero, so
+$$\lVert \mathbf{y} - \mathbf{X}\mathbf{b} \rVert^2 = \lVert \mathbf{e} \rVert^2 + \lVert \mathbf{X}(\hat{\boldsymbol\beta} - \mathbf{b}) \rVert^2 \ \ge\ \lVert \mathbf{e} \rVert^2,$$
+with equality only if $\mathbf{X}(\hat{\boldsymbol\beta} - \mathbf{b}) = \mathbf{0}$, that is $\mathbf{b} = \hat{\boldsymbol\beta}$ when the columns of $\mathbf{X}$ are independent. This is Pythagoras in $\mathbb{R}^n$: $\hat{\mathbf{y}}$ is the closest point to $\mathbf{y}$ in the column space [@esl2009, Fig. 3.2, p. 46].
+
+**A3. One predictor.** With $\mathbf{X} = [\mathbf{1}, \mathbf{x}]$ the normal equations are
+$n\hat\beta_0 + \hat\beta_1\sum x_i = \sum y_i$ and $\hat\beta_0\sum x_i + \hat\beta_1\sum x_i^2 = \sum x_i y_i$.
+The first gives $\hat\beta_0 = \bar y - \hat\beta_1\bar x$. Substituting into the second,
+$\hat\beta_1\left(\sum x_i^2 - n\bar x^2\right) = \sum x_i y_i - n\bar x\bar y$, which is
+$\hat\beta_1 = \sum(x_i - \bar x)(y_i - \bar y) / \sum(x_i - \bar x)^2$ [@islp2023, eq. (3.4), p. 71].
+
+**A4. Mean and variance of $\hat{\boldsymbol\beta}$.** Substitute $\mathbf{y} = \mathbf{X}\boldsymbol\beta + \boldsymbol\varepsilon$:
+$\hat{\boldsymbol\beta} = \boldsymbol\beta + (\mathbf{X}^\top\mathbf{X})^{-1}\mathbf{X}^\top\boldsymbol\varepsilon$.
+If $\mathbb{E}[\boldsymbol\varepsilon \mid \mathbf{X}] = \mathbf{0}$ then $\mathbb{E}[\hat{\boldsymbol\beta} \mid \mathbf{X}] = \boldsymbol\beta$. In general
+$$\operatorname{Var}(\hat{\boldsymbol\beta} \mid \mathbf{X}) = (\mathbf{X}^\top\mathbf{X})^{-1}\,\mathbf{X}^\top\operatorname{Var}(\boldsymbol\varepsilon \mid \mathbf{X})\,\mathbf{X}\,(\mathbf{X}^\top\mathbf{X})^{-1},$$
+which reduces to $\sigma^2(\mathbf{X}^\top\mathbf{X})^{-1}$ when $\operatorname{Var}(\boldsymbol\varepsilon \mid \mathbf{X}) = \sigma^2\mathbf{I}$ [@esl2009, eq. (3.8), p. 47]. Keep the general "sandwich" form in mind: Lecture 3 estimates the middle piece directly instead of assuming it is $\sigma^2\mathbf{I}$.
+
+**A5. Why near-copies inflate the variance (the VIF).** By the "regression by successive orthogonalisation" result, $\hat\beta_j$ equals the slope from regressing $\mathbf{y}$ on $\tilde{\mathbf{x}}_j$, the residual left after regressing $\mathbf{x}_j$ on all the other columns of $\mathbf{X}$ [@esl2009, sec. 3.2.3, pp. 52–54, Algorithm 3.1]. So $\hat\beta_j = \tilde{\mathbf{x}}_j^\top\mathbf{y} / \tilde{\mathbf{x}}_j^\top\tilde{\mathbf{x}}_j$ and, under $\sigma^2\mathbf{I}$, $\operatorname{Var}(\hat\beta_j) = \sigma^2 / \tilde{\mathbf{x}}_j^\top\tilde{\mathbf{x}}_j$. Since $\tilde{\mathbf{x}}_j^\top\tilde{\mathbf{x}}_j = \sum_i (x_{ij} - \bar x_j)^2\,(1 - R_j^2)$, where $R_j^2$ is the $R^2$ of that regression,
+$$\operatorname{Var}(\hat\beta_j) = \frac{\sigma^2}{\sum_i (x_{ij} - \bar x_j)^2}\cdot\frac{1}{1 - R_j^2}.$$
+The second factor is the variance inflation factor $\text{VIF}_j$ [@islp2023, p. 108]. When `feels_c` joins the model, $R_j^2$ for `temp_c` jumps towards 1, and so does the VIF.
+
+**A6. An exact copy: °C and °F together.**
+
+```{python}
+#| label: exact-collinearity
+import warnings
+
+day["temp_f"] = 32 + 1.8 * day["temp_c"]
+with warnings.catch_warnings(record=True) as caught:
+    warnings.simplefilter("always")
+    m_dup = smf.ols("rentals ~ temp_c + temp_f", data=day).fit()
+for w in caught:
+    print("WARNING:", w.message)
+print(m_dup.params.round(2))
+print(m_dup.summary().extra_txt)
+```
+
+statsmodels uses a pseudo-inverse, so it returns *a* solution instead of failing. Any split of the temperature effect between `temp_c` and `temp_f` fits equally well, so these coefficients mean nothing. Read the warnings.
+
+## Full output of the main model
+
+```{python}
+#| label: m3-summary
+print(m3.summary())
+```
+
+## Exercises for self-study
+
+1. @islp2023, ch. 3 conceptual exercise 5 (p. 128): fitted values as weighted sums of the responses.
+2. @islp2023, ch. 3 conceptual exercise 7 (p. 129): in simple regression, $R^2$ is the squared correlation.
+3. Show from $\mathbf{X}^\top\mathbf{e} = \mathbf{0}$ that the residuals of a model with an intercept sum to zero.
+4. Refit `m3` with temperature in °F instead of °C. What happens to the coefficient, its standard error and its $t$ statistic? Why?
+5. Fit `m3` on 2011 only and on 2012 only. Is the temperature coefficient the same? What does that suggest for Lecture 2?
+
+:::
+
+## References {.smaller .scrollable}
+
+::: {#refs}
+:::
