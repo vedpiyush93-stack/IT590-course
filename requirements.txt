@@ -1,6 +1,5 @@
-# IT590 Python environment. Works locally (Python 3.11+) and on Google Colab.
-numpy>=1.26
-pandas>=2.1
-plotly>=5.20
-statsmodels>=0.14
-jupyter
+numpy
+pandas
+plotly
+statsmodels
+ipykernel

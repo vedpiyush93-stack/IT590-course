@@ -2,20 +2,13 @@
 
 Dhirubhai Ambani University (DAU), Winter 2026-27. Instructor: Ved Piyush.
 
-This repository holds the code and sources for the course: lecture notebooks, tutorial sheets and
-datasets. Announcements, releases and tutorial work happen on **Google
-Classroom**; this repository is where the material is built and versioned.
+Lecture and tutorial notebooks. Each module has its own folder, and each lecture is one notebook,
+self-contained: all its code is inside it, and it downloads its data from the original source.
+Announcements and releases happen on Google Classroom.
 
-## What's here
-
-| Folder | Contents |
-|---|---|
-| `notebooks/` | Lecture notebooks, taught live. Each one is self-contained: all its code is in the notebook. |
-| `lectures/` | One folder per lecture. Each `.qmd` file is the source of the notebook and of a readable HTML/PDF copy. |
-| `tutorials/` | Tutorial sheets and starter notebooks. |
-| `data/` | Datasets used in class, with provenance and licences in [`data/README.md`](data/README.md). |
-| `references.bib` | Every source cited in the material. All of them are free to read. |
-| `scripts/` | Build helpers: notebook clean-up and printing pages to PDF. |
+| Module | Folder | Notebooks |
+|---|---|---|
+| 1 · Regression, done properly | [`M1_Regression/`](M1_Regression/) | [L01 · Regression as the workhorse (1 of 2)](M1_Regression/L01_least_squares.ipynb) |
 
 ## Running a notebook
 
@@ -23,29 +16,8 @@ Python 3.11 or newer. From this folder:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt    # numpy, pandas, plotly, statsmodels, jupyter
+pip install -r requirements.txt
 ```
 
-Then open a notebook in `notebooks/` in VS Code (or `jupyter lab`) and pick that environment.
-The notebooks read their data from this repository on GitHub, so they need internet access.
-
-## Building the material (instructor)
-
-Needs [Quarto](https://quarto.org) 1.11 or newer.
-
-```bash
-uv venv .venv --python 3.12 && uv pip install --python .venv/bin/python -r requirements.txt -r requirements-build.txt
-.venv/bin/python -m ipykernel install --user --name it590      # kernel used by the .qmd files
-export QUARTO_PYTHON=$PWD/.venv/bin/python
-quarto render lectures/L01-explain-predict-least-squares/L01.qmd   # notebook + readable HTML → _site/
-cp _site/lectures/L01-explain-predict-least-squares/L01-notebook.ipynb notebooks/IT590_L01.ipynb
-.venv/bin/python scripts/print_page.py _site/lectures/L01-explain-predict-least-squares/L01-notebook.html \
-    _release/L01/IT590_L01_readable.pdf                         # needs Google Chrome
-```
-
-## Sources
-
-Every slide cites its source with section and page. The main book is *An Introduction to
-Statistical Learning with Applications in Python* (James, Witten, Hastie, Tibshirani and Taylor,
-2023), free at <https://www.statlearning.com/>. Datasets are redistributed under CC BY 4.0 with
-attribution; see `data/README.md`.
+Open a notebook in VS Code (or `jupyter lab`), pick that environment and run all cells. Each notebook
+downloads its data, so you need internet access.

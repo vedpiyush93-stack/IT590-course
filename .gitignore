@@ -1,26 +1,7 @@
-# Python environment and caches
 .venv/
-__pycache__/
 .ipynb_checkpoints/
-
-# Quarto build output (rendered locally; release files go to Google Classroom)
-_site/
-_release/
-_freeze/
-.quarto/
-*.quarto_ipynb
-*_files/
-
-# OS
 .DS_Store
 
-/.quarto/
-**/*.quarto_ipynb
-
-# Python packaging artefacts
-*.egg-info/
-build/
-
 # Data the notebooks download from the original source (re-created on every run)
-notebooks/bike_sharing.zip
-notebooks/bike_sharing/
+*.zip
+*/bike_sharing/

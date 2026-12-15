@@ -1,2 +1,0 @@
-# Build-only tools (not needed by students)
-playwright>=1.45
