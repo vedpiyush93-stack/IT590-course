@@ -20,3 +20,7 @@ _freeze/
 # Python packaging artefacts
 *.egg-info/
 build/
+
+# Data the notebooks download from the original source (re-created on every run)
+notebooks/bike_sharing.zip
+notebooks/bike_sharing/
