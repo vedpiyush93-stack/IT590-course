@@ -1,7 +1,8 @@
 # Course datasets: provenance and licences
 
-Every dataset here is redistributed under its original licence, with attribution. Notebooks load
-these copies straight from this repository on GitHub.
+Every dataset here is redistributed under its original licence, with attribution. Lecture
+notebooks download the original files from their source (e.g. the UCI repository) and tidy them in
+the notebook; the copies here show the result and serve as a reference.
 
 ## `bikeshare_day.csv`
 
@@ -13,7 +14,7 @@ these copies straight from this repository on GitHub.
 - **Licence:** CC BY 4.0. The dataset authors ask that you cite: Fanaee-T, H. and Gama, J. (2013),
   "Event labeling combining ensemble detectors and background knowledge", *Progress in Artificial
   Intelligence* 2(2–3), 113–127, <https://doi.org/10.1007/s13748-013-0040-3>.
-- **Changes (a tidied copy, so a notebook loads it in one line):** columns renamed, codes turned
+- **Changes (Lecture 1 makes the same changes itself, from the UCI zip):** columns renamed, codes turned
   into labels, and scaled values put back in natural units. Nothing else was changed.
 
   | Column | From `day.csv` |
